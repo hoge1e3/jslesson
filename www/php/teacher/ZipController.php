@@ -10,7 +10,7 @@ class ZipController {
 		chdir ($p);
 		$fb="$classid.zip";
 		$f="/tmp/$fb";
-		$res=exec ("zip -r $f .");
+		$res=exec ("zip -r '$f' .");
 		if ($keep) return $f;
 		//echo $res;
 		header("Content-type: application/zip");
