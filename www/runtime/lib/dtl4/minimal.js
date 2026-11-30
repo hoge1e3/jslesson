@@ -1,4 +1,4 @@
-/* ドリトルV4 のトランスパイラ（オンライン版ドリトル djs V4.06 (2026/10/31)、29390c0 2026-11-17）。
+/* ドリトルV4 のトランスパイラ（オンライン版ドリトル djs V4.06 (2026/10/31)、ca00604 2026-11-29）。
    djs の js/transpiler/{ExpressionParser2,parser,context,minimal}.js を tools/bitarrow_kit/build.mjs が 1 つにまとめたもの。
    直接は編集しない（直すのは djs 側）。使い方は Bit Arrow の js/dolittle/minimal.js と同じ:
      MinimalParserV4.parse(src, {indentBuffer, src, srcPath, throwCompileErrorOnRuntime})
@@ -1251,7 +1251,7 @@ MinimalParser= function () {
 	    return a;
 	}
 	// 入力の正規化（2026-10-03 先生の決定。位置がずれないよう 1 文字→1 文字の置き換えだけ）:
-	//   半角の ｢ ｣ ｡ → 「 」 。、全角の ＂ → "、文字列の外で「空白・記号の直後に数字が続く長音 ー」→ −（マイナス）。名前の中の ー（タイマー１）はそのまま
+	//   半角の ｢ ｣ ｡ → 「 」 。、全角の ＂ → "、文字列の外で「空白・記号の直後に数字が続く長音 ー」と「空白の直後の長音 ー」→ −（マイナス）。名前の中の ー（タイマー１）はそのまま
 	var normalizeSource=function(str){
 		var out="", inStr=false, closers="";
 		var openers={'"':'"”“','”':'"”“','“':'"”“','『':'』','＂':'"”“'};
@@ -1262,6 +1262,7 @@ MinimalParser= function () {
 			if(c==="｢") c="「"; else if(c==="｣") c="」"; else if(c==="｡") c="。"; else if(c==="＂") c='"';
 			else if((c==="ー"||c==="ｰ") && /[0-9０-９]/.test(str[i+1]||"") && /[\s　（(）)！!＝=：:＋+－\-−＊*／/、,「\[0-9０-９]/.test(prev)) c="−";   // １８０ー９０（引き算）も
 			else if(c==="ｰ" && /^[\s　]+[0-9０-９]/.test(str.slice(i+1)) && /[\s　（(）)！!＝=：:＋+－\-−＊*／/、,「\[0-9０-９]/.test(prev)) c="−";   // 半角の ｰ は空白を挟んで数字が続くときも −（５ ｰ ３。V4 は以前から ｰ をマイナスに読む。2026-10-17）
+			else if((c==="ー"||c==="ｰ") && /[ \t　]/.test(prev)) c="−";   // 空白の直後の長音は、後ろが何でも −（a ー b・１０ ー ３・a ーb。「ー」で始まる名前は使えない。空白なしの aーb は名前のまま。2026-11-19 先生の決定）
 			if(openers[c]){ inStr=true; closers=openers[c]; }
 			out+=c;
 		}
@@ -1272,7 +1273,7 @@ MinimalParser= function () {
 	// 編集画面の本文の整形（2026-10-17 先生の決定。読み込み時・貼り付け時・実行時に本文ごと書き換える。V4 の SourceNormalizer と同じ規則）:
 	//   文字列（" ” “ 『 ＂ で囲んだ中）とコメント（// ／／ /* */ ／＊ ＊／）の中は変えない（＂→" だけは文字列の閉じにも必要なので文字列の中でも行う）
 	//   1. 半角カナ（U+FF61〜FF9F）→ 全角。ｶﾞ→ガ は合成（文字数が減る）、｢｣｡､･→「」。、・、単独の ﾞﾟ→゛゜、ｰ は数字が続く（空白を挟んでも）なら −、名前の中は ー
-	//   2. 空白・記号の直後で数字が直後に続く長音 ー → −（ー９０・１８０ー９０。normalizeSource と同じ規則）
+	//   2. 空白・記号の直後で数字が直後に続く長音 ー → −（ー９０・１８０ー９０）、空白の直後の長音 ー → −（a ー b・a ーb）。normalizeSource と同じ規則
 	//   3. 全角の二重引用符 ＂ → "
 	//   4. 数字と 2 文字以上の語の間に空白（１００歩く→１００ 歩く。reg_num と同じ規則。1 文字の単位 １００歩 と 0x/0b の数はそのまま）
 	//   本文ごと書き換える前提なので、文字数が変わっても位置の問題は無い。state は文字列・コメントの中かどうかの引き継ぎ（貼り付けで本文の途中から整形するとき。editorScanState で求める）
@@ -1280,6 +1281,7 @@ MinimalParser= function () {
 	var ED_NAME=/[a-zａ-ｚA-ZＡ-Ｚ_＿$＄?？0-9０-９πーぁ-んァ-ヶｦ-ﾟ々〇〻㐀-鿿豈-﫿\uD840-𯰀-\uDFFF]/;
 	var ED_OP=/[\s　（(）)！!＝=：:＋+－\-−＊*／/、,「\[0-9０-９]/;
 	var ED_DIGIT=/[0-9０-９]/;
+	var ED_SP=/[ \t　]/;   // 空白の直後の長音は − （normalizeSource と同じ。2026-11-19）
 	// 各文字の領域（"c" コード / "s" 文字列 / "m" コメント）と末尾の状態
 	var edScan=function(str,state){
 		var inStr=!!(state&&state.inStr), closers=(state&&state.closers)||"", cm=(state&&state.comment)||"", kinds=new Array(str.length), bs=-9;
@@ -1309,7 +1311,7 @@ MinimalParser= function () {
 			if(c==="＂"){ out+='"'; continue; }
 			if(k==="s"){ out+=c; continue; }
 			if(c>="｡"&&c<="ﾟ"){
-				if(c==="ｰ"){ var prev=out[out.length-1]||"\n"; out+=(edDigitFollows(str,i+1)&&ED_OP.test(prev))?"−":"ー"; continue; }
+				if(c==="ｰ"){ var prev=out[out.length-1]||"\n"; out+=((edDigitFollows(str,i+1)&&ED_OP.test(prev))||ED_SP.test(prev))?"−":"ー"; continue; }
 				if(c==="ﾞ"||c==="ﾟ"){
 					var p=out[out.length-1]||"", comb=(p+(c==="ﾞ"?"゙":"゚")).normalize("NFC");
 					if(p&&comb.length===1) out=out.slice(0,-1)+comb; else out+=(c==="ﾞ"?"゛":"゜");
@@ -1317,7 +1319,7 @@ MinimalParser= function () {
 				}
 				out+=c.normalize("NFKC"); continue;
 			}
-			if(c==="ー"){ var pv=out[out.length-1]||"\n"; out+=(ED_DIGIT.test(str[i+1]||"")&&ED_OP.test(pv))?"−":c; continue; }
+			if(c==="ー"){ var pv=out[out.length-1]||"\n"; out+=((ED_DIGIT.test(str[i+1]||"")&&ED_OP.test(pv))||ED_SP.test(pv))?"−":c; continue; }
 			out+=c;
 		}
 		// 2 周目: 数字と 2 文字以上の語の間に空白

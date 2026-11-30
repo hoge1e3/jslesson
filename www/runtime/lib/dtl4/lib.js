@@ -1499,7 +1499,9 @@ root.system.run=function (func) {
     try {
         var res=func.apply(root,[]);
         if (AsyncByGenerator.isGenerator(res)) {
-            res=AsyncByGenerator.run(res);
+            // 最後の文の値は使わないので捨てる。値がブロック（関数）だと、Function.prototype.then（「なら」）を持つため
+            // Promise が「then を持つ値」とみなして実行してしまう（待つ の後、最後の文が「ボタン：動作＝「…」。」のとき動作が 1 回動いた。2026-11-24）。
+            res=AsyncByGenerator.run((function*(g){ yield* g; })(res));
             res=res.catch(root.system.handleError);
             root.system.lastRun=res;
             return res;
