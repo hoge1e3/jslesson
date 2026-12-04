@@ -1,6 +1,5 @@
 ui/Tab.js
 ide/ExportOutputDialog.js
-jsl/selProject.js
 gen/selPrj_concat.js
 gen/edit_concat.js
 jsl/cleanup.js
@@ -36,7 +35,6 @@ ide/RunDialog.js
 ide/RunDialog2.js
 ide/ErrorDialog.js
 ide/IframeDialog.js
-ide/RemoteProject.js
 runtime/WebSite.js
 ui/UI.js
 ui/UIDiag.js

@@ -180,6 +180,11 @@ class ClassController {
         $cur=$class->registrationByUserAllowed()?1:0;
         $options=array("教員による登録のみ","ユーザ自身または教員による登録");
         break;
+        case "allowStudentDeleteProject":
+        $label="ユーザによるプロジェクトの削除";
+        $cur=$class->getOption("allowStudentDeleteProject")?1:0;
+        $options=array("削除できない","削除できる");
+        break;
         case "useAssignment":
         $label="課題提出機能（試験運用中）";
         $cur=$class->useAssignment()?1:0;
@@ -226,6 +231,7 @@ class ClassController {
         self::optionItems("usePassword");
         self::optionItems("registByUser");
         self::optionItems("showOtherStudentsLogs");
+        self::optionItems("allowStudentDeleteProject");
         echo "<div class='hidden'>";
         self::optionItems("useAssignment");
         self::optionItems("disableNote");
